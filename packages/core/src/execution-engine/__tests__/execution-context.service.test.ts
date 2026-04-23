@@ -57,14 +57,14 @@ describe('ExecutionContextService', () => {
 	});
 
 	describe('decryptExecutionContext()', () => {
-		it('should return context as-is when no credentials present', () => {
+		it('should return context as-is when no credentials present', async () => {
 			const context: IExecutionContext = {
 				version: 1,
 				establishedAt: Date.now(),
 				source: 'manual',
 			};
 
-			const result = service.decryptExecutionContext(context);
+			const result = await service.decryptExecutionContext(context);
 
 			expect(result).toEqual({
 				...context,
@@ -73,7 +73,7 @@ describe('ExecutionContextService', () => {
 			expect(mockCipher.decrypt).not.toHaveBeenCalled();
 		});
 
-		it('should decrypt credentials when present', () => {
+		it('should decrypt credentials when present', async () => {
 			const encryptedCreds = 'encrypted_data';
 			const decryptedCreds = '{"version":1,"identity":"token123"}';
 			const parsedCreds = { version: 1, identity: 'token123' };
@@ -85,10 +85,10 @@ describe('ExecutionContextService', () => {
 				credentials: encryptedCreds,
 			};
 
-			mockCipher.decrypt.mockReturnValue(decryptedCreds);
+			mockCipher.decrypt.mockResolvedValue(decryptedCreds);
 			toCredentialContext.mockReturnValue(parsedCreds);
 
-			const result = service.decryptExecutionContext(context);
+			const result = await service.decryptExecutionContext(context);
 
 			expect(mockCipher.decrypt).toHaveBeenCalledWith(encryptedCreds);
 			expect(toCredentialContext).toHaveBeenCalledWith(decryptedCreds);
@@ -100,14 +100,14 @@ describe('ExecutionContextService', () => {
 	});
 
 	describe('encryptExecutionContext()', () => {
-		it('should return context as-is when no credentials present', () => {
+		it('should return context as-is when no credentials present', async () => {
 			const context: PlaintextExecutionContext = {
 				version: 1,
 				establishedAt: Date.now(),
 				source: 'manual',
 			};
 
-			const result = service.encryptExecutionContext(context);
+			const result = await service.encryptExecutionContext(context);
 
 			expect(result).toEqual({
 				...context,
@@ -116,7 +116,7 @@ describe('ExecutionContextService', () => {
 			expect(mockCipher.encrypt).not.toHaveBeenCalled();
 		});
 
-		it('should encrypt credentials when present', () => {
+		it('should encrypt credentials when present', async () => {
 			const plaintextCreds = { version: 1 as const, identity: 'token123' };
 			const encryptedCreds = 'encrypted_data';
 
@@ -127,9 +127,9 @@ describe('ExecutionContextService', () => {
 				credentials: plaintextCreds,
 			};
 
-			mockCipher.encrypt.mockReturnValue(encryptedCreds);
+			mockCipher.encrypt.mockResolvedValue(encryptedCreds);
 
-			const result = service.encryptExecutionContext(context);
+			const result = await service.encryptExecutionContext(context);
 
 			expect(mockCipher.encrypt).toHaveBeenCalledWith(plaintextCreds);
 			expect(result).toEqual({
@@ -356,9 +356,9 @@ describe('ExecutionContextService', () => {
 				return undefined;
 			});
 
-			mockCipher.decrypt.mockReturnValue('{}');
+			mockCipher.decrypt.mockResolvedValue('{}');
 			toCredentialContext.mockImplementation((data: string) => JSON.parse(data));
-			mockCipher.encrypt.mockImplementation((data: unknown) => JSON.stringify(data));
+			mockCipher.encrypt.mockImplementation(async (data: unknown) => JSON.stringify(data));
 
 			const result = await service.augmentExecutionContextWithHooks(
 				mockWorkflow,
@@ -414,9 +414,9 @@ describe('ExecutionContextService', () => {
 				data: { contextEstablishmentHooks: hookConfig },
 			});
 			mockRegistry.getHookByName.mockReturnValue(mockHook);
-			mockCipher.decrypt.mockReturnValue('{}');
+			mockCipher.decrypt.mockResolvedValue('{}');
 			toCredentialContext.mockReturnValue({});
-			mockCipher.encrypt.mockImplementation((data: unknown) => JSON.stringify(data));
+			mockCipher.encrypt.mockImplementation(async (data: unknown) => JSON.stringify(data));
 
 			const result = await service.augmentExecutionContextWithHooks(mockWorkflow, startItem, {
 				version: 1,
@@ -455,9 +455,9 @@ describe('ExecutionContextService', () => {
 				return undefined;
 			});
 
-			mockCipher.decrypt.mockReturnValue('{}');
+			mockCipher.decrypt.mockResolvedValue('{}');
 			toCredentialContext.mockReturnValue({});
-			mockCipher.encrypt.mockReturnValue('encrypted');
+			mockCipher.encrypt.mockResolvedValue('encrypted');
 
 			await service.augmentExecutionContextWithHooks(mockWorkflow, startItem, {
 				version: 1,
@@ -483,9 +483,9 @@ describe('ExecutionContextService', () => {
 				data: { contextEstablishmentHooks: hookConfig },
 			});
 			mockRegistry.getHookByName.mockReturnValue(undefined);
-			mockCipher.decrypt.mockReturnValue('{}');
+			mockCipher.decrypt.mockResolvedValue('{}');
 			toCredentialContext.mockReturnValue({});
-			mockCipher.encrypt.mockReturnValue('encrypted');
+			mockCipher.encrypt.mockResolvedValue('encrypted');
 
 			const result = await service.augmentExecutionContextWithHooks(mockWorkflow, startItem, {
 				version: 1,
@@ -527,9 +527,9 @@ describe('ExecutionContextService', () => {
 				return undefined;
 			});
 
-			mockCipher.decrypt.mockReturnValue('{}');
+			mockCipher.decrypt.mockResolvedValue('{}');
 			toCredentialContext.mockReturnValue({});
-			mockCipher.encrypt.mockImplementation((data: unknown) => JSON.stringify(data));
+			mockCipher.encrypt.mockImplementation(async (data: unknown) => JSON.stringify(data));
 
 			const result = await service.augmentExecutionContextWithHooks(mockWorkflow, startItem, {
 				version: 1,
@@ -562,7 +562,7 @@ describe('ExecutionContextService', () => {
 				data: { contextEstablishmentHooks: hookConfig },
 			});
 			mockRegistry.getHookByName.mockReturnValue(mockHook);
-			mockCipher.decrypt.mockReturnValue('{}');
+			mockCipher.decrypt.mockResolvedValue('{}');
 			toCredentialContext.mockReturnValue({});
 
 			await expect(
@@ -598,9 +598,9 @@ describe('ExecutionContextService', () => {
 				data: { contextEstablishmentHooks: hookConfig },
 			});
 			mockRegistry.getHookByName.mockReturnValue(mockHook);
-			mockCipher.decrypt.mockReturnValue('{"version":1,"identity":"decrypted"}');
+			mockCipher.decrypt.mockResolvedValue('{"version":1,"identity":"decrypted"}');
 			toCredentialContext.mockReturnValue({ version: 1, identity: 'decrypted' });
-			mockCipher.encrypt.mockReturnValue('re_encrypted_data');
+			mockCipher.encrypt.mockResolvedValue('re_encrypted_data');
 
 			await service.augmentExecutionContextWithHooks(mockWorkflow, startItem, encryptedContext);
 

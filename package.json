@@ -83,7 +83,7 @@
     "tsc-alias": "^1.8.10",
     "tsc-watch": "^6.2.0",
     "turbo": "2.9.4",
-    "typescript": "*",
+    "typescript": "catalog:",
     "zx": "^8.8.5"
   },
   "pnpm": {

@@ -48,7 +48,7 @@ describe('SecretsProvidersConnectionsService', () => {
 	});
 
 	describe('toPublicConnection', () => {
-		it('should map entity to DTO with projects, redacted settings, secretsCount, and secrets', () => {
+		it('should map entity to DTO with projects, redacted settings, secretsCount, and secrets', async () => {
 			const decryptedSettings = { apiKey: 'secret123', region: 'us-east-1' };
 			const redactedSettings = { apiKey: CREDENTIAL_BLANKING_VALUE, region: 'us-east-1' };
 			const mockProperties: INodeProperties[] = [
@@ -84,7 +84,7 @@ describe('SecretsProvidersConnectionsService', () => {
 			mockExternalSecretsManager.getSecretNames.mockReturnValue(['secret-a', 'secret-b']);
 			mockRedactionService.redact.mockReturnValue(redactedSettings);
 
-			expect(service.toPublicConnection(connection)).toEqual({
+			expect(await service.toPublicConnection(connection)).toEqual({
 				id: '1',
 				name: 'my-aws',
 				type: 'awsSecretsManager',
@@ -109,7 +109,7 @@ describe('SecretsProvidersConnectionsService', () => {
 			expect(mockRedactionService.redact).toHaveBeenCalledWith(decryptedSettings, mockProperties);
 		});
 
-		it('should map entity to DTO without projects and with empty secrets', () => {
+		it('should map entity to DTO without projects and with empty secrets', async () => {
 			const decryptedSettings = { token: 'secret-token' };
 			const redactedSettings = { token: CREDENTIAL_BLANKING_VALUE };
 			const mockProperties: INodeProperties[] = [
@@ -142,7 +142,7 @@ describe('SecretsProvidersConnectionsService', () => {
 			mockExternalSecretsManager.getSecretNames.mockReturnValue([]);
 			mockRedactionService.redact.mockReturnValue(redactedSettings);
 
-			expect(service.toPublicConnection(connection)).toEqual({
+			expect(await service.toPublicConnection(connection)).toEqual({
 				id: '2',
 				name: 'my-vault',
 				type: 'vault',
@@ -160,7 +160,7 @@ describe('SecretsProvidersConnectionsService', () => {
 			expect(mockExternalSecretsManager.getProvider).toHaveBeenCalledWith('my-vault');
 		});
 
-		it('should use state "initializing" when provider instance is not in registry', () => {
+		it('should use state "initializing" when provider instance is not in registry', async () => {
 			const mockProperties: INodeProperties[] = [
 				{ name: 'token', type: 'string', displayName: 'Token', default: '' },
 			];
@@ -182,13 +182,13 @@ describe('SecretsProvidersConnectionsService', () => {
 				updatedAt: new Date('2024-01-02'),
 			} as unknown as SecretsProviderConnection;
 
-			const result = service.toPublicConnection(connection);
+			const result = await service.toPublicConnection(connection);
 
 			expect(result.state).toBe('initializing');
 			expect(mockExternalSecretsManager.getProvider).toHaveBeenCalledWith('not-synced-yet');
 		});
 
-		it('should pass through state "error" from provider instance', () => {
+		it('should pass through state "error" from provider instance', async () => {
 			const mockProperties: INodeProperties[] = [
 				{ name: 'key', type: 'string', displayName: 'Key', default: '' },
 			];
@@ -214,7 +214,7 @@ describe('SecretsProvidersConnectionsService', () => {
 				updatedAt: new Date('2024-01-02'),
 			} as unknown as SecretsProviderConnection;
 
-			const result = service.toPublicConnection(connection);
+			const result = await service.toPublicConnection(connection);
 
 			expect(result.state).toBe('error');
 		});

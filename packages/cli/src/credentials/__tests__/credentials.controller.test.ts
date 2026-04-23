@@ -178,7 +178,7 @@ describe('CredentialsController', () => {
 
 		beforeEach(() => {
 			decryptSpy.mockReturnValue({ apiKey: 'test-key' });
-			createEncryptedDataSpy.mockReturnValue(getEncryptedCredential());
+			createEncryptedDataSpy.mockResolvedValue(getEncryptedCredential());
 			getCredentialScopesSpy.mockResolvedValue([
 				'credential:read' as Scope,
 				'credential:update' as Scope,
@@ -396,7 +396,7 @@ describe('CredentialsController', () => {
 			credentialsFinderService.findCredentialForUser.mockResolvedValue(
 				existingCredentialWithResolvable,
 			);
-			createEncryptedDataSpy.mockReturnValue(getEncryptedCredential(true));
+			createEncryptedDataSpy.mockResolvedValue(getEncryptedCredential(true));
 			updateSpy.mockResolvedValue({
 				...existingCredentialWithResolvable,
 				name: 'Updated Credential',
@@ -437,7 +437,7 @@ describe('CredentialsController', () => {
 			credentialsFinderService.findCredentialForUser.mockResolvedValue(
 				existingCredentialWithResolvable,
 			);
-			createEncryptedDataSpy.mockReturnValue(getEncryptedCredential(true));
+			createEncryptedDataSpy.mockResolvedValue(getEncryptedCredential(true));
 			updateSpy.mockResolvedValue({
 				...existingCredentialWithResolvable,
 				name: 'Updated Credential',

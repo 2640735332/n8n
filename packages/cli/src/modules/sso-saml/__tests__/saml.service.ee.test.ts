@@ -999,13 +999,13 @@ describe('SamlService', () => {
 				});
 
 				// @ts-expect-error -- accessing private method for testing
-				const decrypted = samlService.getDecryptedSigningPrivateKey();
+				const decrypted = await samlService.getDecryptedSigningPrivateKey();
 				expect(decrypted).toBe(RSA_TEST_PRIVATE_KEY);
 			});
 
-			it('should return undefined when no signing key is stored', () => {
+			it('should return undefined when no signing key is stored', async () => {
 				// @ts-expect-error -- accessing private method for testing
-				expect(samlService.getDecryptedSigningPrivateKey()).toBeUndefined();
+				expect(await samlService.getDecryptedSigningPrivateKey()).toBeUndefined();
 			});
 
 			it('should return undefined when feature flag is disabled', async () => {
@@ -1015,7 +1015,7 @@ describe('SamlService', () => {
 				});
 
 				// @ts-expect-error -- accessing private method for testing
-				expect(samlService.getDecryptedSigningPrivateKey()).toBeUndefined();
+				expect(await samlService.getDecryptedSigningPrivateKey()).toBeUndefined();
 			});
 
 			it('should throw BadRequestError when decryption fails', async () => {
@@ -1028,7 +1028,7 @@ describe('SamlService', () => {
 				});
 
 				// @ts-expect-error -- accessing private method for testing
-				expect(() => samlService.getDecryptedSigningPrivateKey()).toThrow(
+				await expect(samlService.getDecryptedSigningPrivateKey()).rejects.toThrow(
 					'Failed to decrypt SAML signing private key',
 				);
 			});
@@ -1099,7 +1099,7 @@ describe('SamlService', () => {
 
 				// Step 5: Verify the key can still be decrypted back to the original PEM
 				// @ts-expect-error -- accessing private method for testing
-				expect(samlService.getDecryptedSigningPrivateKey()).toBe(RSA_TEST_PRIVATE_KEY);
+				expect(await samlService.getDecryptedSigningPrivateKey()).toBe(RSA_TEST_PRIVATE_KEY);
 			});
 		});
 
@@ -1184,7 +1184,7 @@ describe('SamlService', () => {
 				});
 
 				// @ts-expect-error -- accessing private method for testing
-				const decrypted = samlService.getDecryptedSigningPrivateKey();
+				const decrypted = await samlService.getDecryptedSigningPrivateKey();
 				expect(decrypted).toBe(EC_TEST_PRIVATE_KEY);
 			});
 		});
@@ -1213,7 +1213,7 @@ describe('SamlService', () => {
 				// Key should remain unchanged
 				expect(samlService.samlPreferences.signingPrivateKey).toBe(encryptedBefore);
 				// @ts-expect-error -- accessing private method for testing
-				expect(samlService.getDecryptedSigningPrivateKey()).toBe(RSA_TEST_PRIVATE_KEY);
+				expect(await samlService.getDecryptedSigningPrivateKey()).toBe(RSA_TEST_PRIVATE_KEY);
 			});
 
 			it('should not trigger feature flag check for blanking value', async () => {
@@ -1253,7 +1253,7 @@ describe('SamlService', () => {
 				});
 
 				// @ts-expect-error -- accessing private method for testing
-				expect(samlService.getDecryptedSigningPrivateKey()).toBe(RSA_TEST_PRIVATE_KEY);
+				expect(await samlService.getDecryptedSigningPrivateKey()).toBe(RSA_TEST_PRIVATE_KEY);
 
 				// Clear the key
 				await samlService.setSamlPreferences({
@@ -1263,7 +1263,7 @@ describe('SamlService', () => {
 
 				expect(samlService.samlPreferences.signingPrivateKey).toBeUndefined();
 				// @ts-expect-error -- accessing private method for testing
-				expect(samlService.getDecryptedSigningPrivateKey()).toBeUndefined();
+				expect(await samlService.getDecryptedSigningPrivateKey()).toBeUndefined();
 			});
 
 			it('should clear signing certificate when empty string is sent', async () => {

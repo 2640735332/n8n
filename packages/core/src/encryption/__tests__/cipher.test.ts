@@ -4,33 +4,34 @@ import { InstanceSettings } from '@/instance-settings';
 import { mockInstance } from '@test/utils';
 
 import { Cipher } from '../cipher';
+import type { EncryptionKeyProxy } from '../encryption-key-proxy';
 
 describe('Cipher', () => {
 	mockInstance(InstanceSettings, { encryptionKey: 'test_key' });
 	const cipher = Container.get(Cipher);
 
 	describe('encrypt', () => {
-		it('should encrypt strings', () => {
-			const encrypted = cipher.encrypt('random-string');
-			const decrypted = cipher.decrypt(encrypted);
+		it('should encrypt strings', async () => {
+			const encrypted = await cipher.encrypt('random-string');
+			const decrypted = await cipher.decrypt(encrypted);
 			expect(decrypted).toEqual('random-string');
 		});
 
-		it('should encrypt objects', () => {
-			const encrypted = cipher.encrypt({ key: 'value' });
-			const decrypted = cipher.decrypt(encrypted);
+		it('should encrypt objects', async () => {
+			const encrypted = await cipher.encrypt({ key: 'value' });
+			const decrypted = await cipher.decrypt(encrypted);
 			expect(decrypted).toEqual('{"key":"value"}');
 		});
 	});
 
 	describe('decrypt', () => {
-		it('should decrypt string', () => {
-			const decrypted = cipher.decrypt('U2FsdGVkX194VEoX27o3+y5jUd1JTTmVwkOKjVhB6Jg=');
+		it('should decrypt string', async () => {
+			const decrypted = await cipher.decrypt('U2FsdGVkX194VEoX27o3+y5jUd1JTTmVwkOKjVhB6Jg=');
 			expect(decrypted).toEqual('random-string');
 		});
 
-		it('should not try to decrypt if the input is shorter than 16 bytes', () => {
-			const decrypted = cipher.decrypt('U2FsdGVkX194VEo');
+		it('should not try to decrypt if the input is shorter than 16 bytes', async () => {
+			const decrypted = await cipher.decrypt('U2FsdGVkX194VEo');
 			expect(decrypted).toEqual('');
 		});
 	});
@@ -75,8 +76,8 @@ describe('Cipher', () => {
 			expect(() => cipher.decryptWithKey(encrypted, 'key-b', 'aes-256-cbc')).toThrow();
 		});
 
-		it('should be interoperable with legacy encrypt when given the same key', () => {
-			const encrypted = cipher.encrypt('random-string', 'shared-key');
+		it('should be interoperable with legacy encrypt when given the same key', async () => {
+			const encrypted = await cipher.encrypt('random-string', 'shared-key');
 			const decrypted = cipher.decryptWithKey(encrypted, 'shared-key', 'aes-256-cbc');
 			expect(decrypted).toEqual('random-string');
 		});
@@ -163,6 +164,131 @@ describe('Cipher', () => {
 			expect(() => cipher.decryptWithKey(buf.toString('base64'), gcmKey, 'aes-256-gcm')).toThrow(
 				'Unsupported GCM ciphertext version',
 			);
+		});
+	});
+
+	describe('proxy-aware encrypt / decrypt', () => {
+		const instanceKeyForProxy = 'test_key';
+		const plaintextDataKey = '11'.repeat(32);
+
+		const withProxy = (proxy: Partial<EncryptionKeyProxy>) => {
+			jest.spyOn(Container, 'has').mockReturnValue(true);
+			jest.spyOn(Container, 'get').mockReturnValue(proxy as EncryptionKeyProxy);
+		};
+
+		afterEach(() => {
+			jest.restoreAllMocks();
+		});
+
+		it('should use active key and embed keyId prefix when proxy is registered and feature flag is on', async () => {
+			const keyId = 'test-uuid-1234';
+			const encryptedDataKey = cipher.encryptWithInstanceKey(plaintextDataKey);
+
+			withProxy({
+				getActiveKey: async () => ({
+					id: keyId,
+					value: encryptedDataKey,
+					algorithm: 'aes-256-gcm',
+				}),
+				getKeyById: async () => null,
+				getLegacyKey: async () => ({
+					id: 'legacy',
+					value: encryptedDataKey,
+					algorithm: 'aes-256-cbc',
+				}),
+			});
+
+			const originalFlag = process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION;
+			process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION = 'true';
+			try {
+				const encrypted = await cipher.encrypt('hello');
+				expect(encrypted.startsWith(`${keyId}:`)).toBe(true);
+
+				const ciphertext = encrypted.slice(keyId.length + 1);
+				const decrypted = cipher.decryptWithKey(ciphertext, plaintextDataKey, 'aes-256-gcm');
+				expect(decrypted).toEqual('hello');
+			} finally {
+				process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION = originalFlag;
+			}
+		});
+
+		it('should decrypt using keyId from prefix when proxy is registered', async () => {
+			const keyId = 'test-uuid-5678';
+			const encryptedDataKey = cipher.encryptWithInstanceKey(plaintextDataKey);
+			const ciphertext = cipher.encryptWithKey('world', plaintextDataKey, 'aes-256-gcm');
+			const prefixed = `${keyId}:${ciphertext}`;
+
+			withProxy({
+				getActiveKey: async () => ({
+					id: keyId,
+					value: encryptedDataKey,
+					algorithm: 'aes-256-gcm',
+				}),
+				getKeyById: async (id: string) =>
+					id === keyId ? { id, value: encryptedDataKey, algorithm: 'aes-256-gcm' } : null,
+				getLegacyKey: async () => ({
+					id: 'legacy',
+					value: encryptedDataKey,
+					algorithm: 'aes-256-cbc',
+				}),
+			});
+
+			const decrypted = await cipher.decrypt(prefixed);
+			expect(decrypted).toEqual('world');
+		});
+
+		it('should use legacy CBC key for unprefixed data when proxy is registered', async () => {
+			const encryptedDataKey = cipher.encryptWithInstanceKey(instanceKeyForProxy);
+			const legacyCiphertext = cipher.encryptWithKey(
+				'legacy-data',
+				instanceKeyForProxy,
+				'aes-256-cbc',
+			);
+
+			withProxy({
+				getActiveKey: async () => ({
+					id: 'active',
+					value: encryptedDataKey,
+					algorithm: 'aes-256-cbc',
+				}),
+				getKeyById: async () => null,
+				getLegacyKey: async () => ({
+					id: 'legacy',
+					value: encryptedDataKey,
+					algorithm: 'aes-256-cbc',
+				}),
+			});
+
+			const decrypted = await cipher.decrypt(legacyCiphertext);
+			expect(decrypted).toEqual('legacy-data');
+		});
+
+		it('should bypass proxy when customEncryptionKey is provided', async () => {
+			const encryptedDataKey = cipher.encryptWithInstanceKey(plaintextDataKey);
+			withProxy({
+				getActiveKey: async () => ({
+					id: 'should-not-be-called',
+					value: encryptedDataKey,
+					algorithm: 'aes-256-gcm',
+				}),
+				getKeyById: async () => null,
+				getLegacyKey: async () => ({
+					id: 'should-not-be-called',
+					value: encryptedDataKey,
+					algorithm: 'aes-256-gcm',
+				}),
+			});
+
+			const originalFlag = process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION;
+			process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION = 'true';
+			try {
+				const encrypted = await cipher.encrypt('bypass-test', 'custom-key');
+				expect(encrypted.includes(':')).toBe(false);
+				const decrypted = await cipher.decrypt(encrypted, 'custom-key');
+				expect(decrypted).toEqual('bypass-test');
+			} finally {
+				process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION = originalFlag;
+			}
 		});
 	});
 });
