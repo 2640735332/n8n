@@ -83,6 +83,7 @@ export type { JSONArray, JSONObject, JSONValue } from './types/json';
 // Chat model classes
 export { LangchainChatModelAdapter } from './adapters/langchain-chat-model';
 export { BaseChatModel } from './chat-model/base';
+export { CliChatModel, type CliChatModelConfig } from './chat-model/cli-chat-model';
 
 // Memory base classes
 export { BaseChatHistory } from './memory/base-chat-history';
